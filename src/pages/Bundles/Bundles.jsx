@@ -113,7 +113,7 @@ const Bundles = () => {
                 )}
                 <ul className="bundle-card__items-list">
                   {b.items.slice(0, 3).map(item => (
-                    <li key={item.productId}>{item.productName} x{item.quantity}</li>
+                    <li key={`${item.productId}-${item.variantId ?? 0}`}>{item.productName} x{item.quantity}</li>
                   ))}
                   {b.items.length > 3 && <li>...và {b.items.length - 3} sản phẩm khác</li>}
                 </ul>

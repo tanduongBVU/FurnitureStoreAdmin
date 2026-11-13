@@ -6,11 +6,10 @@ import Modal from "../../components/Modal/Modal";
 import FieldError from "../../components/FieldError/FieldError";
 import useFormValidation from "../../hooks/useFormValidation";
 import { required, number, integer, positive, minValue, maxValue, minLength, maxLength, imagePath, imageList } from "../../utils/validators";
+import { MATERIALS, COLORS } from "../../constants/productOptions";
 import "./ProductForm.css";
 
 const CATEGORIES = ["Phòng khách", "Phòng ngủ", "Phòng ăn", "Phòng làm việc", "Phòng tắm", "Ban công"];
-const MATERIALS = ["Gỗ tự nhiên", "Gỗ công nghiệp", "Kim loại", "Vải nỉ", "Da/Da công nghiệp", "Mây tre đan", "Kính"];
-const COLORS = ["Nâu gỗ", "Trắng", "Đen", "Xám", "Be/Kem", "Xanh dương", "Xanh lá", "Vàng"];
 const EMPTY_FORM = {
   name: "", category: "Phòng khách", price: "", stock: "", description: "", image: "",
   detailContent: "", // "Thông tin chi tiết" — HTML từ trình soạn thảo (chữ, bảng, ảnh, link...)

@@ -70,6 +70,15 @@ const Products = () => {
   const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
   const paginated  = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const formatPrice = (n) => Number(n).toLocaleString("vi-VN") + " ₫";
+  // Sản phẩm CÓ biến thể: giá nằm ở từng biến thể → hiện khoảng "nhỏ nhất – lớn nhất" (giá gốc ở ô Giá của form chỉ là giá mặc định).
+  const priceBounds = (p) => {
+    const vs = p.variants || [];
+    if (vs.length === 0) return { min: p.price, max: p.price };
+    const ps = vs.map(v => Number(v.price));
+    return { min: Math.min(...ps), max: Math.max(...ps) };
+  };
+  const rangeText = (min, max) =>
+    min === max ? formatPrice(min) : `${Number(min).toLocaleString("vi-VN")} – ${formatPrice(max)}`;
 
   return (
     <div className="products-page">
@@ -153,18 +162,29 @@ const Products = () => {
                       </td>
                       <td><span className="category-tag">{p.category || "—"}</span></td>
                       <td>
-                        {p.discountPercent > 0 ? (
-                          <div>
-                            <span style={{ textDecoration: "line-through", color: "#aaa", fontSize: 12, display: "block" }}>
-                              {formatPrice(p.price)}
-                            </span>
-                            <strong style={{ color: "#b91c1c" }}>
-                              {formatPrice(p.price * (1 - p.discountPercent / 100))}
-                            </strong>
-                          </div>
-                        ) : (
-                          <strong>{formatPrice(p.price)}</strong>
-                        )}
+                        {(() => {
+                          const { min, max } = priceBounds(p);
+                          const sale = (n) => Math.round(n * (1 - p.discountPercent / 100));
+                          return (
+                            <div>
+                              {p.discountPercent > 0 ? (
+                                <>
+                                  <span style={{ textDecoration: "line-through", color: "#aaa", fontSize: 12, display: "block" }}>
+                                    {rangeText(min, max)}
+                                  </span>
+                                  <strong style={{ color: "#b91c1c" }}>{rangeText(sale(min), sale(max))}</strong>
+                                </>
+                              ) : (
+                                <strong>{rangeText(min, max)}</strong>
+                              )}
+                              {(p.variants || []).length > 0 && (
+                                <span style={{ display: "block", fontSize: 11, color: "#94a3b8", marginTop: 2 }}>
+                                  {p.variants.length} biến thể
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </td>
                       <td>
                         {p.discountPercent > 0

@@ -167,7 +167,7 @@ const Coupons = () => {
       <div className="coupons-admin-header">
         <div>
           <h1>Mã giảm giá</h1>
-          <p>Tạo và quản lý mã giảm giá áp dụng ở trang Thanh toán.</p>
+          <p>Tạo và quản lý mã giảm giá áp dụng ở trang Thanh toán. Mỗi khách (tài khoản) chỉ được dùng mỗi mã đúng 1 lần.</p>
         </div>
         <button className="coupons-admin-create-btn" onClick={openCreate}>
           + Tạo mã mới
@@ -255,7 +255,7 @@ const Coupons = () => {
               </div>
 
               <div className="coupons-admin-field">
-                <label>Số lần dùng tối đa</label>
+                <label>Tổng số lần dùng tối đa</label>
                 <input
                   type="number"
                   name="maxUsage"
@@ -266,6 +266,9 @@ const Coupons = () => {
                   onBlur={() => validateField("maxUsage", form)}
                   placeholder="Để trống = không giới hạn"
                 />
+                <small style={{ display: "block", marginTop: 4, fontSize: 12, color: "#6b7280" }}>
+                  Tính trên tất cả khách cộng lại. Ngoài ra, mỗi khách (tài khoản) luôn chỉ được dùng mã này 1 lần; đơn đã huỷ thì không tính.
+                </small>
                 <FieldError message={errors.maxUsage} />
               </div>
 

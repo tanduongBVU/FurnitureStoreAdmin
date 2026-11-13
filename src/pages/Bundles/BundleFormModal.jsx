@@ -1,36 +1,41 @@
 import { useState, useEffect } from "react";
 import api from "../../services/Api";
-import Modal from "../../components/Modal/Modal";
 import ImageUploadInput from "../../components/ImageUploadInput/ImageUploadInput";
+import Modal from "../../components/Modal/Modal";
 import "./BundleForm.css";
 
 const formatPrice = (n) => Number(n).toLocaleString("vi-VN") + " ₫";
+const fmtNum = (n) => Number(n).toLocaleString("vi-VN");
 
-const EMPTY_FORM = { name: "", description: "", image: "", discountPercent: 0 };
+// Tên hiển thị của 1 biến thể (dựng từ Chất liệu + Màu, không phụ thuộc Backend có trả sẵn "name" hay không)
+const variantLabel = (v) => [v.material, v.color].filter(Boolean).join(" · ");
 
-// Popup Thêm / Sửa combo (gộp 2 trang BundleCreate + BundleEdit cũ).
-//   bundleId = null → thêm mới; có id → sửa combo đó.
+let uidCounter = 0;
+const nextUid = () => `row-${++uidCounter}`;
+
+// Thêm / sửa combo (popup). SẢN PHẨM CÓ BIẾN THỂ phải chọn rõ 1 biến thể cho từng dòng — giá và tồn kho tính theo
+// biến thể đó, không dùng giá chung của sản phẩm. Cùng 1 sản phẩm được thêm nhiều lần nếu khác biến thể.
 const BundleFormModal = ({ bundleId = null, onClose, onSaved }) => {
   const isEdit = bundleId !== null;
-  const [form, setForm] = useState(isEdit ? null : EMPTY_FORM); // null trong lúc tải combo cần sửa
+  const [form, setForm] = useState(isEdit ? null : { name: "", description: "", image: "", discountPercent: 0 });
   const [allProducts, setAllProducts] = useState([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
   const [productSearch, setProductSearch] = useState("");
-  const [selected, setSelected] = useState([]); // [{ productId, name, image, unitPrice, quantity }]
+  // [{ uid, productId, variantId (null = chưa chọn / sản phẩm không có biến thể), name, image, quantity, serverPrice }]
+  const [selected, setSelected] = useState([]);
   const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [showRowErrors, setShowRowErrors] = useState(false);
 
-  // Hiện lỗi chung ở đầu form và cuộn lên đó (vùng nội dung của popup tự cuộn riêng)
+  const set = (f, v) => setForm(p => ({ ...p, [f]: v }));
+
   const showError = (msg) => {
     setError(msg);
     document.querySelector(".lx-modal-body")?.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const set = (f, v) => setForm(p => ({ ...p, [f]: v }));
-
-  // Lấy TOÀN BỘ sản phẩm (kể cả không phải bán chạy) từ endpoint Admin — cần đủ danh sách
-  // để chọn vào combo, khác với Client chỉ thấy sản phẩm IsActive qua endpoint công khai.
+  // Toàn bộ sản phẩm đang bán, KÈM biến thể (endpoint Admin /Products/all trả sẵn "variants")
   useEffect(() => {
     api.get("/Products/all")
       .then(res => setAllProducts(res.data.filter(p => p.isActive)))
@@ -38,8 +43,7 @@ const BundleFormModal = ({ bundleId = null, onClose, onSaved }) => {
       .finally(() => setLoadingProducts(false));
   }, []);
 
-  // Chế độ SỬA: tải combo hiện có — GET /Bundles/{id} đã trả sẵn Items kèm productName/productImage/
-  // productPrice (tính từ giá THẬT hiện tại) nên map thẳng sang state `selected`.
+  // Chế độ SỬA: tải combo hiện có
   useEffect(() => {
     if (!isEdit) return;
     api.get(`/Bundles/${bundleId}`)
@@ -53,11 +57,13 @@ const BundleFormModal = ({ bundleId = null, onClose, onSaved }) => {
         });
         setSelected(
           b.items.map(i => ({
+            uid: nextUid(),
             productId: i.productId,
+            variantId: i.variantId ?? null,
             name: i.productName,
             image: i.productImage,
-            unitPrice: i.productPrice,
             quantity: i.quantity,
+            serverPrice: i.productPrice,
           }))
         );
       })
@@ -65,46 +71,95 @@ const BundleFormModal = ({ bundleId = null, onClose, onSaved }) => {
       .finally(() => setLoading(false));
   }, [bundleId, isEdit]);
 
-  const selectedIds = selected.map(s => s.productId);
+  const productById = Object.fromEntries(allProducts.map(p => [p.id, p]));
+  const discountOf = (p) => (p ? Number(p.discountPercent) || 0 : 0);
+  const salePrice = (price, p) => Math.round(Number(price) * (1 - discountOf(p) / 100));
+
+  // Thông tin đầy đủ của từng dòng đã chọn (suy ra từ danh sách sản phẩm hiện tại)
+  const rows = selected.map(item => {
+    const p = productById[item.productId];
+    const variants = p?.variants || [];
+    const hasVariants = variants.length > 0;
+    const variant = hasVariants ? variants.find(v => v.id === item.variantId) : null;
+    let unitPrice = null; // giá bán 1 sản phẩm/biến thể (đã trừ giảm giá của sản phẩm); null = chưa xác định
+    if (p) {
+      if (!hasVariants) unitPrice = salePrice(p.price, p);
+      else if (variant) unitPrice = salePrice(variant.price, p);
+    } else if (item.serverPrice != null) {
+      unitPrice = item.serverPrice; // sản phẩm đã ẩn/xoá: dùng giá server trả về
+    }
+    const needsVariant = hasVariants && !variant; // chưa chọn (hoặc biến thể cũ đã bị xoá)
+    const stock = variant ? variant.stock : p && !hasVariants ? p.stock : null;
+    return { item, p, variants, hasVariants, variant, unitPrice, needsVariant, stock };
+  });
+
+  // Gợi ý tìm kiếm: sản phẩm KHÔNG biến thể đã chọn thì ẩn; sản phẩm CÓ biến thể vẫn hiện để thêm biến thể khác
+  const selectedPlainIds = new Set(
+    rows.filter(r => !r.hasVariants).map(r => r.item.productId)
+  );
   const searchResults = productSearch.trim().length < 1
     ? []
     : allProducts
-        .filter(p => !selectedIds.includes(p.id) && p.name.toLowerCase().includes(productSearch.toLowerCase()))
+        .filter(p => (p.variants || []).length > 0 || !selectedPlainIds.has(p.id))
+        .filter(p => p.name.toLowerCase().includes(productSearch.toLowerCase()))
         .slice(0, 8);
 
+  const priceTextOf = (p) => {
+    const vs = p.variants || [];
+    if (vs.length === 0) return formatPrice(salePrice(p.price, p));
+    const prices = vs.map(v => salePrice(v.price, p));
+    const min = Math.min(...prices), max = Math.max(...prices);
+    return min === max ? formatPrice(min) : `${fmtNum(min)} – ${formatPrice(max)}`;
+  };
+
   const addProduct = (p) => {
-    const unitPrice = p.price * (1 - (p.discountPercent || 0) / 100);
-    setSelected(prev => [...prev, { productId: p.id, name: p.name, image: p.image, unitPrice, quantity: 1 }]);
+    setSelected(prev => [
+      ...prev,
+      { uid: nextUid(), productId: p.id, variantId: null, name: p.name, image: p.image, quantity: 1, serverPrice: null },
+    ]);
     setProductSearch("");
   };
 
-  const removeProduct = (productId) => setSelected(prev => prev.filter(s => s.productId !== productId));
-
-  const setQuantity = (productId, qty) => {
+  const removeRow = (uid) => setSelected(prev => prev.filter(s => s.uid !== uid));
+  const setQuantity = (uid, qty) => {
     const q = Math.max(1, Number(qty) || 1);
-    setSelected(prev => prev.map(s => (s.productId === productId ? { ...s, quantity: q } : s)));
+    setSelected(prev => prev.map(s => (s.uid === uid ? { ...s, quantity: q } : s)));
   };
+  const setVariant = (uid, variantId) =>
+    setSelected(prev => prev.map(s => (s.uid === uid ? { ...s, variantId: variantId ? Number(variantId) : null } : s)));
 
-  // Xem trước giá NGAY TRÊN FORM — dùng đúng công thức Backend sẽ tính (subtotal → áp % giảm của combo)
-  const subtotal = selected.reduce((s, item) => s + item.unitPrice * item.quantity, 0);
-  const finalPrice = form ? Math.round(subtotal * (1 - (Number(form.discountPercent) || 0) / 100)) : 0;
+  // Xem trước giá — ĐÚNG công thức Backend: làm tròn từng đơn vị (giá bán → giảm thêm % combo) rồi nhân số lượng.
+  const pct = Number(form?.discountPercent) || 0;
+  const priced = rows.filter(r => r.unitPrice != null);
+  const subtotal = priced.reduce((s, r) => s + r.unitPrice * r.item.quantity, 0);
+  const finalPrice = priced.reduce((s, r) => s + Math.round(r.unitPrice * (1 - pct / 100)) * r.item.quantity, 0);
+  const missingCount = rows.filter(r => r.needsVariant).length;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form) return;
-    if (selected.length < 2) {
-      showError("Combo cần chọn ít nhất 2 sản phẩm.");
+    setError("");
+    setShowRowErrors(true);
+    if (!form.name.trim()) { showError("Vui lòng nhập tên combo."); return; }
+    if (selected.length < 2) { showError("Combo cần chọn ít nhất 2 sản phẩm."); return; }
+    if (missingCount > 0) {
+      showError(`Có ${missingCount} sản phẩm có biến thể nhưng chưa chọn biến thể — vui lòng chọn rõ biến thể cho từng dòng bị đánh dấu đỏ.`);
       return;
     }
-    setSaving(true);
-    setError("");
+    const keys = rows.map(r => `${r.item.productId}-${r.item.variantId ?? 0}`);
+    if (new Set(keys).size !== keys.length) {
+      showError("Có 2 dòng trùng sản phẩm và biến thể — hãy gộp lại bằng cách tăng số lượng.");
+      return;
+    }
+
     const payload = {
       name: form.name,
       description: form.description,
       image: form.image,
-      discountPercent: Number(form.discountPercent) || 0,
-      items: selected.map(s => ({ productId: s.productId, quantity: s.quantity })),
+      discountPercent: pct,
+      items: selected.map(s => ({ productId: s.productId, variantId: s.variantId ?? null, quantity: s.quantity })),
     };
+
+    setSaving(true);
     try {
       if (isEdit) await api.put(`/Bundles/${bundleId}`, payload);
       else await api.post("/Bundles", payload);
@@ -145,7 +200,7 @@ const BundleFormModal = ({ bundleId = null, onClose, onSaved }) => {
       ) : (
         <>
           {error && <div className="form-error">⚠️ {error}</div>}
-          <form id="bundle-form" onSubmit={handleSubmit}>
+          <form id="bundle-form" onSubmit={handleSubmit} noValidate>
             <div className="form-section">
               <h3>Thông tin combo</h3>
               <div className="form-grid">
@@ -156,7 +211,6 @@ const BundleFormModal = ({ bundleId = null, onClose, onSaved }) => {
                     value={form.name}
                     onChange={e => set("name", e.target.value)}
                     placeholder="VD: Combo Phòng Khách Tiết Kiệm"
-                    required
                   />
                 </div>
                 <div className="form-group full">
@@ -193,6 +247,10 @@ const BundleFormModal = ({ bundleId = null, onClose, onSaved }) => {
 
             <div className="form-section">
               <h3>Sản phẩm trong combo (chọn ít nhất 2)</h3>
+              <p className="settings-field-hint" style={{ marginBottom: 10 }}>
+                Sản phẩm có biến thể (chất liệu/màu) thì phải chọn rõ biến thể cho từng dòng — giá và tồn kho tính theo biến thể đã chọn.
+                Muốn đưa nhiều biến thể của cùng 1 sản phẩm vào combo, thêm sản phẩm đó nhiều lần.
+              </p>
 
               <div className="product-picker">
                 <input
@@ -211,7 +269,10 @@ const BundleFormModal = ({ bundleId = null, onClose, onSaved }) => {
                         </div>
                         <div>
                           <p className="product-picker__item-name">{p.name}</p>
-                          <p className="product-picker__item-price">{formatPrice(p.price * (1 - (p.discountPercent || 0) / 100))}</p>
+                          <p className="product-picker__item-price">
+                            {priceTextOf(p)}
+                            {(p.variants || []).length > 0 && ` · ${p.variants.length} biến thể`}
+                          </p>
                         </div>
                       </button>
                     ))}
@@ -219,42 +280,86 @@ const BundleFormModal = ({ bundleId = null, onClose, onSaved }) => {
                 )}
               </div>
 
-              {selected.length === 0 ? (
+              {rows.length === 0 ? (
                 <p className="empty-note">Chưa chọn sản phẩm nào — gõ tên sản phẩm ở ô trên để thêm.</p>
               ) : (
                 <div className="selected-items">
-                  {selected.map(item => (
-                    <div className="selected-item" key={item.productId}>
-                      <div className="selected-item__img">
-                        {item.image ? <img src={item.image} alt={item.name} /> : <span>🪑</span>}
+                  {rows.map(({ item, p, variants, hasVariants, unitPrice, needsVariant, stock }) => {
+                    const bad = needsVariant && showRowErrors;
+                    const overStock = stock != null && item.quantity > stock;
+                    return (
+                      <div
+                        className="selected-item"
+                        key={item.uid}
+                        style={needsVariant ? { borderColor: bad ? "#dc2626" : "#f59e0b" } : undefined}
+                      >
+                        <div className="selected-item__img">
+                          {item.image ? <img src={item.image} alt={item.name} /> : <span>🪑</span>}
+                        </div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <span className="selected-item__name" style={{ display: "block" }}>{p ? p.name : item.name}</span>
+                          {hasVariants && (
+                            <select
+                              value={item.variantId ?? ""}
+                              onChange={e => setVariant(item.uid, e.target.value)}
+                              style={{
+                                marginTop: 4, width: "100%", maxWidth: 360, padding: "5px 8px", fontSize: 12.5,
+                                borderRadius: 6, border: `1px solid ${bad ? "#dc2626" : "#cbd5e1"}`,
+                              }}
+                            >
+                              <option value="">— Chọn biến thể —</option>
+                              {variants.map(v => (
+                                <option key={v.id} value={v.id}>
+                                  {variantLabel(v)} — {formatPrice(salePrice(v.price, p))} (còn {v.stock})
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                          {needsVariant && (
+                            <span style={{ display: "block", fontSize: 12, marginTop: 3, color: bad ? "#dc2626" : "#b45309" }}>
+                              Chưa chọn biến thể
+                            </span>
+                          )}
+                          {overStock && (
+                            <span style={{ display: "block", fontSize: 12, marginTop: 3, color: "#dc2626" }}>
+                              Không đủ hàng (còn {stock}) — khách sẽ không đặt được combo này
+                            </span>
+                          )}
+                        </div>
+                        <span className="selected-item__price">
+                          {unitPrice != null ? formatPrice(unitPrice) : "—"}
+                        </span>
+                        <div className="qty-control">
+                          <button type="button" onClick={() => setQuantity(item.uid, item.quantity - 1)}>−</button>
+                          <input
+                            type="number"
+                            value={item.quantity}
+                            onChange={e => setQuantity(item.uid, e.target.value)}
+                          />
+                          <button type="button" onClick={() => setQuantity(item.uid, item.quantity + 1)}>+</button>
+                        </div>
+                        <button type="button" className="selected-item__remove" onClick={() => removeRow(item.uid)}>✕</button>
                       </div>
-                      <span className="selected-item__name">{item.name}</span>
-                      <span className="selected-item__price">{formatPrice(item.unitPrice)}</span>
-                      <div className="qty-control">
-                        <button type="button" onClick={() => setQuantity(item.productId, item.quantity - 1)}>−</button>
-                        <input
-                          type="number"
-                          value={item.quantity}
-                          onChange={e => setQuantity(item.productId, e.target.value)}
-                        />
-                        <button type="button" onClick={() => setQuantity(item.productId, item.quantity + 1)}>+</button>
-                      </div>
-                      <button type="button" className="selected-item__remove" onClick={() => removeProduct(item.productId)}>✕</button>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
 
-              {selected.length > 0 && (
+              {rows.length > 0 && (
                 <div className="price-preview">
                   <div className="price-preview__row">
                     <span>Tổng giá gốc</span>
                     <span>{formatPrice(subtotal)}</span>
                   </div>
                   <div className="price-preview__row price-preview__row--final">
-                    <span>Giá combo (sau giảm {form.discountPercent || 0}%)</span>
+                    <span>Giá combo (sau giảm {pct}%)</span>
                     <strong>{formatPrice(finalPrice)}</strong>
                   </div>
+                  {missingCount > 0 && (
+                    <p style={{ margin: "8px 0 0", fontSize: 12.5, color: "#b45309" }}>
+                      Giá chưa tính đủ: còn {missingCount} dòng chưa chọn biến thể.
+                    </p>
+                  )}
                 </div>
               )}
             </div>
