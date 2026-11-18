@@ -57,6 +57,7 @@ const validateVariants = (list) =>
       msgs.push("trùng chất liệu + màu với một biến thể phía trên");
     return msgs.length ? `Biến thể ${i + 1}: ${msgs.join("; ")}.` : "";
   });
+  // 2 hàm này chỉ kiểm tra dữ liệu nêu false thì ô nhập sẽ đỏ lên
 const variantPriceBad = (v) => !(Number(v.price) > 0);
 const variantStockBad = (v) =>
   String(v.stock).trim() === "" || !Number.isInteger(Number(v.stock)) || Number(v.stock) < 0;

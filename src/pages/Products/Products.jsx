@@ -22,7 +22,7 @@ const Products = () => {
   // Hộp xác nhận Ẩn / Hiện lại
   const [confirm, setConfirm] = useState({ product: null, busy: false, error: "" });
 
-  const fetchProducts = async () => {
+  const fetchProducts = async () => { // Lấy danh sách sản phẩm từ backend
     try {
       setLoading(true);
       setError("");
@@ -36,11 +36,11 @@ const Products = () => {
     }
   };
 
-  useEffect(() => { fetchProducts(); }, []);
+  useEffect(() => { fetchProducts(); }, []);// Tự tải danh sách sản phẩm khi mở trang
 
-  const askToggleActive = (product) => setConfirm({ product, busy: false, error: "" });
+  const askToggleActive = (product) => setConfirm({ product, busy: false, error: "" }); // Mở hộp thoại ẩn/hiện
 
-  const doToggleActive = async () => {
+  const doToggleActive = async () => {// Thực hiện ẩn hoặc hiện lại sản phẩm
     const product = confirm.product;
     if (!product) return;
     setConfirm(c => ({ ...c, busy: true, error: "" }));
@@ -67,9 +67,9 @@ const Products = () => {
     const matchCat    = category === "Tất cả" || p.category === category;
     return matchSearch && matchCat;
   });
-  const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
-  const paginated  = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  const formatPrice = (n) => Number(n).toLocaleString("vi-VN") + " ₫";
+  const totalPages = Math.ceil(filtered.length / PAGE_SIZE); // Tổng số trang sau khi lọc
+  const paginated  = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE); //lấy sản phẩm thuộc trang hiện tại
+  const formatPrice = (n) => Number(n).toLocaleString("vi-VN") + " ₫"; // định dạng tiền việt nam
   // Sản phẩm CÓ biến thể: giá nằm ở từng biến thể → hiện khoảng "nhỏ nhất – lớn nhất" (giá gốc ở ô Giá của form chỉ là giá mặc định).
   const priceBounds = (p) => {
     const vs = p.variants || [];
