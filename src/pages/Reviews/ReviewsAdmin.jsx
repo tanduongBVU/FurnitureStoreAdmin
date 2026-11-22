@@ -39,7 +39,7 @@ const ReviewsAdmin = () => {
     setTimeout(() => setActionMsg(null), 3000);
   };
 
-  const handleApprove = async (r) => {
+  const handleApprove = async (r) => { //Duyệt đánh giá
     setBusyId(r.id);
     try {
       await api.patch(`/Reviews/${r.id}/approve`);

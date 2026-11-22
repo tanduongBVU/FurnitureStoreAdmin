@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import ReactQuill from "react-quill-new";
 import "react-quill-new/dist/quill.snow.css";
 import api from "../../services/Api";
+import ConfirmDialog from "../../components/Modal/ConfirmDialog";
 import ImageUploadInput from "../../components/ImageUploadInput/ImageUploadInput";
 import FieldError from "../../components/FieldError/FieldError";
 import useFormValidation from "../../hooks/useFormValidation";
@@ -59,6 +60,8 @@ const Services = () => {
   const [form, setForm] = useState(emptyForm);
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
+  // Hộp xác nhận Ẩn / Hiện lại dịch vụ (giống trang Sản phẩm và Combo)
+  const [confirm, setConfirm] = useState({ service: null, busy: false, error: "" });
   const { errors, validateField, validateAll, clearError, setErrors } = useFormValidation(RULES);
 
   const fetchData = () => {
@@ -140,16 +143,22 @@ const Services = () => {
     }
   };
 
-  const handleToggleActive = async (s) => {
+  const askToggleActive = (service) => setConfirm({ service, busy: false, error: "" });
+
+  const doToggleActive = async () => {
+    const service = confirm.service;
+    if (!service) return;
+    setConfirm((c) => ({ ...c, busy: true, error: "" }));
     try {
-      if (s.isActive) {
-        await api.delete(`/Services/${s.id}`);
+      if (service.isActive) {
+        await api.delete(`/Services/${service.id}`);
       } else {
-        await api.patch(`/Services/${s.id}/restore`);
+        await api.patch(`/Services/${service.id}/restore`);
       }
+      setConfirm({ service: null, busy: false, error: "" });
       fetchData();
     } catch {
-      alert("Có lỗi xảy ra, vui lòng thử lại.");
+      setConfirm((c) => ({ ...c, busy: false, error: "Lỗi khi cập nhật trạng thái hiển thị dịch vụ!" }));
     }
   };
 
@@ -201,7 +210,7 @@ const Services = () => {
                 <p>{s.shortDescription}</p>
                 <div className="services-admin-card__actions">
                   <button onClick={() => openEdit(s)}>✏️ Sửa</button>
-                  <button onClick={() => handleToggleActive(s)}>
+                  <button onClick={() => askToggleActive(s)}>
                     {s.isActive ? "🙈 Ẩn" : "👁️ Hiện lại"}
                   </button>
                 </div>
@@ -296,6 +305,22 @@ const Services = () => {
           </div>
         </div>
       )}
+
+      {/* Xác nhận Ẩn / Hiện lại dịch vụ */}
+      <ConfirmDialog
+        open={!!confirm.service}
+        title={confirm.service?.isActive ? "Ẩn dịch vụ" : "Hiện lại dịch vụ"}
+        message={`Bạn có chắc muốn ${confirm.service?.isActive ? "ẩn" : "hiện lại"} dịch vụ "${confirm.service?.title ?? ""}" không?`}
+        note={confirm.service?.isActive
+          ? "Dịch vụ sẽ không còn hiện cho khách, có thể hiện lại bất cứ lúc nào."
+          : "Dịch vụ sẽ hiện lại cho khách."}
+        confirmLabel={confirm.service?.isActive ? "Ẩn dịch vụ" : "Hiện lại"}
+        danger={!!confirm.service?.isActive}
+        busy={confirm.busy}
+        error={confirm.error}
+        onConfirm={doToggleActive}
+        onCancel={() => setConfirm({ service: null, busy: false, error: "" })}
+      />
     </div>
   );
 };

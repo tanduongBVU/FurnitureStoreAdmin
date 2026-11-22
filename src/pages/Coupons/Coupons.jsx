@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import api from "../../services/Api";
+import ConfirmDialog from "../../components/Modal/ConfirmDialog";
 import FieldError from "../../components/FieldError/FieldError";
 import useFormValidation from "../../hooks/useFormValidation";
 import { required, number, integer, minValue, maxValue, notPastDate, custom } from "../../utils/validators";
@@ -56,6 +57,8 @@ const Coupons = () => {
   const [form, setForm] = useState(emptyForm);
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
+  // Hộp xác nhận Xoá mã giảm giá (giống trang Sản phẩm và Combo)
+  const [confirm, setConfirm] = useState({ coupon: null, busy: false, error: "" });
   const { errors, validateField, validateAll, clearError, setErrors } = useFormValidation(buildRules(Boolean(editingId)));
 
   const fetchData = () => {
@@ -145,13 +148,18 @@ const Coupons = () => {
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm("Xoá mã giảm giá này? Hành động không thể hoàn tác.")) return;
+  const askDelete = (coupon) => setConfirm({ coupon, busy: false, error: "" });
+
+  const doDelete = async () => {
+    const coupon = confirm.coupon;
+    if (!coupon) return;
+    setConfirm((c) => ({ ...c, busy: true, error: "" }));
     try {
-      await api.delete(`/Coupons/${id}`);
-      setCoupons((prev) => prev.filter((c) => c.id !== id));
+      await api.delete(`/Coupons/${coupon.id}`);
+      setCoupons((prev) => prev.filter((c) => c.id !== coupon.id));
+      setConfirm({ coupon: null, busy: false, error: "" });
     } catch {
-      alert("Xoá thất bại, vui lòng thử lại.");
+      setConfirm((c) => ({ ...c, busy: false, error: "Xoá thất bại, vui lòng thử lại." }));
     }
   };
 
@@ -209,7 +217,7 @@ const Coupons = () => {
                   <td><span className={`coupon-status ${status.cls}`}>{status.label}</span></td>
                   <td className="coupons-admin-actions">
                     <button onClick={() => openEdit(c)}>✏️</button>
-                    <button onClick={() => handleDelete(c.id)}>🗑️</button>
+                    <button onClick={() => askDelete(c)}>🗑️</button>
                   </td>
                 </tr>
               );
@@ -319,6 +327,20 @@ const Coupons = () => {
           </div>
         </div>
       )}
+
+      {/* Xác nhận Xoá mã giảm giá */}
+      <ConfirmDialog
+        open={!!confirm.coupon}
+        title="Xoá mã giảm giá"
+        message={`Bạn có chắc muốn xoá mã "${confirm.coupon?.code ?? ""}" không?`}
+        note="Mã sẽ bị xoá hẳn và không thể hoàn tác. Nếu chỉ muốn tạm dừng, hãy bỏ chọn “Kích hoạt mã này” khi sửa mã."
+        confirmLabel="Xoá mã"
+        danger
+        busy={confirm.busy}
+        error={confirm.error}
+        onConfirm={doDelete}
+        onCancel={() => setConfirm({ coupon: null, busy: false, error: "" })}
+      />
     </div>
   );
 };

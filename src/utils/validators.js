@@ -78,7 +78,7 @@ export const sameAs = (otherField, msg = "Giá trị nhập lại chưa khớp."
   v === all?.[otherField] ? "" : msg;
 
 // Rule tự viết nhanh: custom((v, all) => điều kiện lỗi ? "thông báo" : "")
-export const custom = (fn) => fn;
+export const custom = (fn) => fn; 
 
 // ── Bổ sung cho form Admin ──
 

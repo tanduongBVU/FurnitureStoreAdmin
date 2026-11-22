@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../../services/Api";
+import ConfirmDialog from "../../components/Modal/ConfirmDialog";
 import "./Users.css";
 
 const ROLES = ["Tất cả", "Khách hàng", "Nhân viên", "Admin"];
@@ -19,6 +20,8 @@ const Users = () => {
   const [roleFilter, setRoleFilter] = useState("Tất cả");
   const [statusFilter, setStatusFilter] = useState("Tất cả");
   const [page, setPage]             = useState(1);
+  // Hộp xác nhận Khoá / Mở khoá tài khoản (giống trang Sản phẩm và Combo)
+  const [confirm, setConfirm]       = useState({ user: null, busy: false, error: "" });
 
   const fetchUsers = async () => {
     try {
@@ -35,18 +38,22 @@ const Users = () => {
 
   useEffect(() => { fetchUsers(); }, []);
 
-  const handleToggleStatus = async (user) => {
+  const askToggleStatus = (user) => setConfirm({ user, busy: false, error: "" });
+
+  const doToggleStatus = async () => {
+    const user = confirm.user;
+    if (!user) return;
     const newStatus = user.status === "Hoạt động" ? "Bị khoá" : "Hoạt động";
-    const actionText = user.status === "Hoạt động" ? "khoá" : "mở khoá";
-    if (!window.confirm(`Bạn có chắc muốn ${actionText} tài khoản "${user.name}" không?`)) return;
+    setConfirm(c => ({ ...c, busy: true, error: "" }));
     try {
       await api.patch(`/Users/${user.id}/status`, JSON.stringify(newStatus), {
         headers: { "Content-Type": "application/json" }
       });
+      setConfirm({ user: null, busy: false, error: "" });
       await fetchUsers();
     } catch (err) {
       // Hiện đúng lý do Backend trả về (VD: không thể khoá Admin), không báo lỗi chung chung
-      alert(err.response?.data?.message || "Lỗi khi cập nhật trạng thái!");
+      setConfirm(c => ({ ...c, busy: false, error: err.response?.data?.message || "Lỗi khi cập nhật trạng thái!" }));
     }
   };
 
@@ -152,7 +159,7 @@ const Users = () => {
                         >{isCustomer ? "👁️" : "✏️"}</button>
                         <button
                           className={u.status === "Hoạt động" ? "btn-lock" : "btn-unlock"}
-                          onClick={() => handleToggleStatus(u)}
+                          onClick={() => askToggleStatus(u)}
                           disabled={isAdmin && u.status === "Hoạt động"}
                           style={isAdmin && u.status === "Hoạt động" ? { opacity: 0.35, cursor: "not-allowed" } : undefined}
                           title={
@@ -180,6 +187,22 @@ const Users = () => {
           )}
         </div>
       )}
+
+      {/* Xác nhận Khoá / Mở khoá tài khoản */}
+      <ConfirmDialog
+        open={!!confirm.user}
+        title={confirm.user?.status === "Hoạt động" ? "Khoá tài khoản" : "Mở khoá tài khoản"}
+        message={`Bạn có chắc muốn ${confirm.user?.status === "Hoạt động" ? "khoá" : "mở khoá"} tài khoản "${confirm.user?.name ?? ""}" không?`}
+        note={confirm.user?.status === "Hoạt động"
+          ? "Người dùng sẽ không đăng nhập và không dùng được hệ thống nữa, có thể mở khoá bất cứ lúc nào."
+          : "Người dùng sẽ đăng nhập và sử dụng hệ thống bình thường trở lại."}
+        confirmLabel={confirm.user?.status === "Hoạt động" ? "Khoá tài khoản" : "Mở khoá"}
+        danger={confirm.user?.status === "Hoạt động"}
+        busy={confirm.busy}
+        error={confirm.error}
+        onConfirm={doToggleStatus}
+        onCancel={() => setConfirm({ user: null, busy: false, error: "" })}
+      />
     </div>
   );
 };

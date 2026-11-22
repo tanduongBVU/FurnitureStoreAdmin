@@ -13,7 +13,8 @@ const navItems = [
   { path: "/contacts",   icon: "✉️",  label: "Liên hệ" },
   { path: "/coupons",    icon: "🎟️", label: "Mã giảm giá" },
   { path: "/users",      icon: "👥", label: "Người dùng", adminOnly: true },
-  { path: "/settings",   icon: "🎨", label: "Giao diện" },
+  // Giao diện Client: Backend chỉ cho Admin lưu (SettingsController) → ẩn khỏi nhân viên.
+  { path: "/settings",   icon: "🎨", label: "Giao diện", adminOnly: true },
 ];
 
 // Thanh bên CHỈ còn logo + menu quản lý. Tên, ảnh đại diện, "Thông tin cá nhân" và "Đăng xuất"

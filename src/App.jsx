@@ -98,7 +98,15 @@ const App = () => {
           }
         />
 
-        <Route path="settings" element={<SiteSettings />} />
+        {/* Giao diện Client: chỉ Admin (Backend cũng chặn PUT/reset bằng [Authorize(Roles = "Admin")]) */}
+        <Route
+          path="settings"
+          element={
+            <ProtectedRoute adminOnly>
+              <SiteSettings />
+            </ProtectedRoute>
+          }
+        />
       </Route>
     </Routes>
   );

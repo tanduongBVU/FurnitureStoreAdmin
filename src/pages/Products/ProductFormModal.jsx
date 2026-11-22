@@ -133,7 +133,7 @@ const ProductFormModal = ({ productId = null, onClose, onSaved }) => {
   const stockExceeded = hasVariants && totalVariantStock > baseStock;
 
   const addVariantRow = () => setVariants(prev => [...prev, { material: MATERIALS[0], color: COLORS[0], price: "", stock: "" }]);
-  const removeVariantRow = (idx) => {
+  const removeVariantRow = (idx) => { // xóa biến thể cần xóa
     setVariants(prev => prev.filter((_, i) => i !== idx));
     setVariantErrors([]); // chỉ số dòng bị lệch sau khi xoá → xoá hết thông báo cũ, bấm lưu sẽ kiểm tra lại
   };
