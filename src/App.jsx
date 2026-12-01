@@ -12,6 +12,13 @@ import Services from "./pages/Services/Services";
 import BlogPosts from "./pages/BlogPosts/BlogPosts";
 
 import ReviewsAdmin from "./pages/Reviews/ReviewsAdmin";
+import Reports from "./pages/Reports/Reports";
+
+// Kho
+import InventoryStock from "./pages/Inventory/InventoryStock";
+import PurchaseReceipts from "./pages/Inventory/PurchaseReceipts";
+import StockMovements from "./pages/Inventory/StockMovements";
+import Suppliers from "./pages/Inventory/Suppliers";
 
 import Orders from "./pages/Orders/Orders";
 import OrderDetail from "./pages/Orders/OrderDetail";
@@ -20,6 +27,10 @@ import Contacts from "./pages/Contacts/Contacts";
 import ContactDetail from "./pages/Contacts/ContactDetail";
 
 import Coupons from "./pages/Coupons/Coupons";
+
+// Chăm sóc khách hàng
+import Customers from "./pages/Customers/Customers";
+import CustomerDetail from "./pages/Customers/CustomerDetail";
 
 import Users from "./pages/Users/Users";
 import UserCreate from "./pages/Users/UserCreate";
@@ -45,6 +56,20 @@ const App = () => {
         <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="dashboard" element={<Dashboard />} />
         <Route path="profile" element={<Profile />} />
+        <Route
+          path="reports"
+          element={
+            <ProtectedRoute adminOnly>
+              <Reports />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Kho: Admin và Nhân viên đều vào được — Backend tự ẩn giá nhập với nhân viên */}
+        <Route path="inventory" element={<InventoryStock />} />
+        <Route path="purchases" element={<PurchaseReceipts />} />
+        <Route path="stock-movements" element={<StockMovements />} />
+        <Route path="suppliers" element={<Suppliers />} />
 
         {/* Thêm/Sửa sản phẩm, combo, bài viết giờ là popup ngay trên trang danh sách — các đường dẫn cũ
             (còn trong lịch sử/bookmark) tự chuyển về danh sách thay vì báo lỗi. */}
@@ -72,6 +97,10 @@ const App = () => {
 
 
         <Route path="coupons" element={<Coupons />} />
+
+        {/* Hồ sơ khách hàng: Admin và Nhân viên đều xem được (Backend: [Authorize(Roles = "Admin,Nhân viên")]) */}
+        <Route path="customers" element={<Customers />} />
+        <Route path="customers/:id" element={<CustomerDetail />} />
 
         <Route
           path="users"

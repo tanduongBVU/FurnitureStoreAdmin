@@ -49,3 +49,36 @@
 .sidebar__link:hover { background: rgba(255,255,255,.07); color: #fff; }
 .sidebar__link--active { background: var(--accent); color: #fff; }
 .sidebar__icon { font-size: 16px; width: 20px; text-align: center; }
+
+/* THÊM vào CUỐI Sidebar.css — menu cha / menu con theo bộ phận */
+.sidebar__group { margin-bottom: 2px; }
+.sidebar__parent {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(255,255,255,.75);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.sidebar__parent:hover { background: rgba(255,255,255,.07); color: #fff; }
+.sidebar__parent--active { color: #fff; }
+.sidebar__parent-label { flex: 1; }
+.sidebar__chevron { font-size: 18px; line-height: 1; color: rgba(255,255,255,.4); transition: transform .2s; }
+.sidebar__chevron--open { transform: rotate(90deg); }
+
+/* Menu con: thụt vào + đường kẻ dọc bên trái cho dễ phân biệt */
+.sidebar__children {
+  margin: 2px 0 6px 20px;
+  padding-left: 8px;
+  border-left: 1px solid rgba(255,255,255,.12);
+}
+.sidebar__link--child { font-size: 13.5px; padding: 8px 12px; font-weight: 400; }

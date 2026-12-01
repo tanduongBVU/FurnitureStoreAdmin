@@ -7,8 +7,6 @@ import "./Products.css";
 // Phải khớp với danh sách danh mục ở form thêm/sửa sản phẩm (ProductCreate/ProductEdit)
 const CATEGORIES = ["Tất cả", "Phòng khách", "Phòng ngủ", "Phòng ăn", "Phòng làm việc", "Phòng tắm", "Ban công"];
 const PAGE_SIZE = 6;
-const statusOf = (stock) => stock === 0 ? "Hết hàng" : stock <= 2 ? "Sắp hết" : "Còn hàng";
-const STATUS_CLASS = { "Còn hàng": "badge--success", "Sắp hết": "badge--warning", "Hết hàng": "badge--danger" };
 
 const Products = () => {
   const [products, setProducts]   = useState([]);
@@ -137,16 +135,14 @@ const Products = () => {
                     <th>Danh mục</th>
                     <th>Giá</th>
                     <th>Giảm giá</th>
-                    <th>Tồn kho</th>
                     <th>Bán chạy</th>
-                    <th>Kho hàng</th>
                     <th>Hiển thị</th>
                     <th>Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
                   {paginated.length === 0 ? (
-                    <tr><td colSpan={9} className="empty-row">Không tìm thấy sản phẩm nào</td></tr>
+                    <tr><td colSpan={7} className="empty-row">Không tìm thấy sản phẩm nào</td></tr>
                   ) : paginated.map(p => (
                     <tr key={p.id} className={!p.isActive ? "row--hidden" : ""}>
                       <td>
@@ -192,19 +188,9 @@ const Products = () => {
                           : <span style={{ color: "#ccc" }}>—</span>}
                       </td>
                       <td>
-                        <span className={p.stock === 0 ? "stock-zero" : p.stock <= 2 ? "stock-low" : "stock-ok"}>
-                          {p.stock}
-                        </span>
-                      </td>
-                      <td>
                         {p.isBestSeller
                           ? <span className="badge badge--success">✓ Có</span>
                           : <span style={{ color: "#ccc" }}>—</span>}
-                      </td>
-                      <td>
-                        <span className={`badge ${STATUS_CLASS[statusOf(p.stock)]}`}>
-                          {statusOf(p.stock)}
-                        </span>
                       </td>
                       <td>
                         {p.isActive

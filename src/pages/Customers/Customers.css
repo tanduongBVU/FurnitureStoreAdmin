@@ -1,0 +1,31 @@
+/* Hồ sơ khách hàng — dùng thêm các class .iv-* của Inventory.css */
+.tier { display: inline-flex; padding: 3px 12px; border-radius: 999px; font-size: 11.5px; font-weight: 700; vertical-align: middle; }
+.tier--base { background: rgba(100,116,139,.14); color: #475569; }
+.tier--silver { background: rgba(148,163,184,.25); color: #334155; }
+.tier--gold { background: rgba(245,158,11,.18); color: #b45309; }
+.tier--diamond { background: rgba(79,114,227,.16); color: var(--accent); }
+
+.cu-rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.cu-rule { background: var(--white); border: 1px solid var(--border); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.cu-rule small { color: var(--text-muted); font-size: 12px; }
+.cu-rule strong { font-size: 15px; color: var(--text); }
+
+.cu-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.cu-kpi { background: var(--white); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+.cu-kpi small { display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px; }
+.cu-kpi strong { font-size: 18px; color: var(--text); }
+.cu-kpi em { font-style: normal; font-size: 13px; color: var(--text-muted); font-weight: 500; }
+
+.cu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 900px) { .cu-grid { grid-template-columns: 1fr; } }
+.cu-h { margin: 0 0 10px; font-size: 15px; color: var(--text); }
+.cu-dl { display: grid; grid-template-columns: 120px 1fr; gap: 8px 12px; margin: 0 0 10px; font-size: 13px; }
+.cu-dl dt { color: var(--text-muted); }
+.cu-dl dd { margin: 0; color: var(--text); word-break: break-word; }
+.cu-next { font-size: 13px; color: var(--text); margin: 0; }
+
+.cu-notes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.cu-notes li { background: var(--bg); border-radius: 8px; padding: 10px 12px; }
+.cu-notes p { margin: 0 0 4px; font-size: 13px; color: var(--text); white-space: pre-wrap; }
+.cu-notes small { color: var(--text-muted); font-size: 11.5px; }
+.cu-del { border: none; background: none; color: var(--danger); cursor: pointer; font-size: 11.5px; margin-left: 10px; }

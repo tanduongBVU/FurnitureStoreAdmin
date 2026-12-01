@@ -5,13 +5,15 @@ import RichTextEditor, { isRichTextEmpty } from "../../components/RichTextEditor
 import Modal from "../../components/Modal/Modal";
 import FieldError from "../../components/FieldError/FieldError";
 import useFormValidation from "../../hooks/useFormValidation";
-import { required, number, integer, positive, minValue, maxValue, minLength, maxLength, imagePath, imageList } from "../../utils/validators";
+import { required, number, positive, minValue, maxValue, minLength, maxLength, imagePath, imageList } from "../../utils/validators";
 import { MATERIALS, COLORS } from "../../constants/productOptions";
+import ModelBuilderPanel from "../../components/ModelBuilderPanel";
 import "./ProductForm.css";
+
 
 const CATEGORIES = ["Phòng khách", "Phòng ngủ", "Phòng ăn", "Phòng làm việc", "Phòng tắm", "Ban công"];
 const EMPTY_FORM = {
-  name: "", category: "Phòng khách", price: "", stock: "", description: "", image: "",
+  name: "", category: "Phòng khách", price: "", stock: 0, description: "", image: "",
   detailContent: "", // "Thông tin chi tiết" — HTML từ trình soạn thảo (chữ, bảng, ảnh, link...)
   imagesText: "", // ảnh phụ, mỗi dòng 1 URL (tối đa 4 dòng) — nối thành chuỗi phân tách dấu phẩy khi lưu
   isBestSeller: false, discountPercent: 0,
@@ -31,11 +33,6 @@ const RULES = {
     number("Giá phải là một con số."),
     positive("Giá phải lớn hơn 0."),
   ],
-  stock: [
-    required("Vui lòng nhập tồn kho."),
-    integer("Tồn kho phải là số nguyên."),
-    minValue(0, "Tồn kho không được âm."),
-  ],
   discountPercent: [
     number("Giảm giá phải là một con số."),
     minValue(0, "Giảm giá không được âm."),
@@ -51,16 +48,12 @@ const validateVariants = (list) =>
   list.map((v, i) => {
     const msgs = [];
     if (String(v.price).trim() === "" || !(Number(v.price) > 0)) msgs.push("giá phải lớn hơn 0");
-    if (String(v.stock).trim() === "") msgs.push("vui lòng nhập tồn kho");
-    else if (!Number.isInteger(Number(v.stock)) || Number(v.stock) < 0) msgs.push("tồn kho phải là số nguyên không âm");
     if (list.findIndex((o) => o.material === v.material && o.color === v.color) !== i)
       msgs.push("trùng chất liệu + màu với một biến thể phía trên");
     return msgs.length ? `Biến thể ${i + 1}: ${msgs.join("; ")}.` : "";
   });
   // 2 hàm này chỉ kiểm tra dữ liệu nêu false thì ô nhập sẽ đỏ lên
 const variantPriceBad = (v) => !(Number(v.price) > 0);
-const variantStockBad = (v) =>
-  String(v.stock).trim() === "" || !Number.isInteger(Number(v.stock)) || Number(v.stock) < 0;
 
 // Chuỗi phân tách dấu phẩy (từ Backend) → text mỗi dòng 1 URL (hiện trong textarea)
 const imagesToText = (images) =>
@@ -128,11 +121,8 @@ const ProductFormModal = ({ productId = null, onClose, onSaved }) => {
   }, [productId, isEdit]);
 
   const hasVariants = variants.length > 0;
-  const totalVariantStock = variants.reduce((s, v) => s + (Number(v.stock) || 0), 0);
-  const baseStock = Number(form?.stock) || 0;
-  const stockExceeded = hasVariants && totalVariantStock > baseStock;
 
-  const addVariantRow = () => setVariants(prev => [...prev, { material: MATERIALS[0], color: COLORS[0], price: "", stock: "" }]);
+  const addVariantRow = () => setVariants(prev => [...prev, { material: MATERIALS[0], color: COLORS[0], price: "", stock: 0 }]);
   const removeVariantRow = (idx) => { // xóa biến thể cần xóa
     setVariants(prev => prev.filter((_, i) => i !== idx));
     setVariantErrors([]); // chỉ số dòng bị lệch sau khi xoá → xoá hết thông báo cũ, bấm lưu sẽ kiểm tra lại
@@ -152,11 +142,6 @@ const ProductFormModal = ({ productId = null, onClose, onSaved }) => {
     setVariantErrors(vErrs);
     if (!fieldsOk || vErrs.some(Boolean)) return;
 
-    if (stockExceeded) {
-      showError(`Tổng tồn kho các biến thể (${totalVariantStock}) không được vượt quá tồn kho tổng (${baseStock}).`);
-      return;
-    }
-
     const payload = {
       ...form,
       name: form.name.trim(),
@@ -164,7 +149,8 @@ const ProductFormModal = ({ productId = null, onClose, onSaved }) => {
       // Trình soạn thảo để trống vẫn trả "<p><br></p>" → quy về chuỗi rỗng khi không có nội dung thật
       detailContent: isRichTextEmpty(form.detailContent) ? "" : form.detailContent,
       price: Number(form.price),
-      stock: Number(form.stock),
+      // Tồn kho KHÔNG sửa ở form này — do bộ phận Kho quản lý (Backend bỏ qua trường này)
+      stock: isEdit ? Number(form.stock) || 0 : 0,
       discountPercent: Number(form.discountPercent) || 0,
       // Có biến thể thì KHÔNG gửi material/color gốc nữa (mỗi biến thể tự có riêng)
       material: hasVariants ? null : form.material,
@@ -173,7 +159,6 @@ const ProductFormModal = ({ productId = null, onClose, onSaved }) => {
         material: v.material,
         color: v.color,
         price: Number(v.price) || 0,
-        stock: Number(v.stock) || 0,
       })),
     };
 
@@ -204,7 +189,7 @@ const ProductFormModal = ({ productId = null, onClose, onSaved }) => {
             type="submit"
             form="product-form"
             className="lx-modal-btn lx-modal-btn--primary"
-            disabled={saving || loading || !form || stockExceeded}
+            disabled={saving || loading || !form}
           >
             {saving ? "Đang lưu..." : isEdit ? "Lưu thay đổi" : "Thêm sản phẩm"}
           </button>
@@ -280,24 +265,12 @@ const ProductFormModal = ({ productId = null, onClose, onSaved }) => {
                 )}
               </div>
               <div className="form-group">
-                <label htmlFor="stock">Tồn kho tổng *</label>
-                <input
-                  id="stock"
-                  name="stock"
-                  type="number"
-                  className={errors.stock ? "is-invalid" : ""}
-                  value={form.stock}
-                  onChange={e => set("stock", e.target.value)}
-                  onBlur={() => validateField("stock", form)}
-                  placeholder="VD: 10"
-                />
-                <FieldError message={errors.stock} />
-                {hasVariants && (
-                  <span className={`settings-field-hint ${stockExceeded ? "hint-error" : ""}`}>
-                    Tổng tồn kho các biến thể: {totalVariantStock} / {baseStock || 0}
-                    {stockExceeded && " — VƯỢT QUÁ giới hạn!"}
-                  </span>
-                )}
+                <label htmlFor="stock">Tồn kho hiện tại</label>
+                <input id="stock" type="number" value={isEdit ? (form.stock ?? 0) : 0} disabled />
+                <span className="settings-field-hint">
+                  Do bộ phận Kho quản lý — nhập hàng ở Kho › Phiếu nhập hàng, chỉnh số thực tế ở Kho › Tồn kho.
+                  {!isEdit && " Sản phẩm mới bắt đầu với tồn 0."}
+                </span>
               </div>
               <div className="form-group full">
                 <label htmlFor="description">Mô tả</label>
@@ -335,7 +308,7 @@ const ProductFormModal = ({ productId = null, onClose, onSaved }) => {
               <button type="button" className="btn-add-variant" onClick={addVariantRow}>+ Thêm biến thể</button>
             </div>
             <p className="settings-field-hint" style={{ marginBottom: 12 }}>
-              Xoá hết các dòng bên dưới nếu muốn chuyển sản phẩm về bán 1 loại duy nhất (dùng lại Chất liệu/Màu/Giá/Tồn kho ở trên).
+              Xoá hết các dòng bên dưới nếu muốn chuyển sản phẩm về bán 1 loại duy nhất (dùng lại Chất liệu/Màu/Giá ở trên).
             </p>
 
             {variants.length === 0 ? (
@@ -365,13 +338,7 @@ const ProductFormModal = ({ productId = null, onClose, onSaved }) => {
                         value={v.price}
                         onChange={e => setVariantField(idx, "price", e.target.value)}
                       />
-                      <input
-                        type="number"
-                        placeholder="0"
-                        className={variantErrors[idx] && variantStockBad(v) ? "is-invalid" : ""}
-                        value={v.stock}
-                        onChange={e => setVariantField(idx, "stock", e.target.value)}
-                      />
+                      <span className="settings-field-hint" style={{ alignSelf: "center" }}>{v.id ? v.stock : "—"}</span>
                       <button type="button" className="variant-row__remove" onClick={() => removeVariantRow(idx)}>✕</button>
                     </div>
                     <FieldError message={variantErrors[idx]} />
@@ -465,6 +432,18 @@ const ProductFormModal = ({ productId = null, onClose, onSaved }) => {
               </div>
             </div>
           </div>
+
+          {/* Mô hình 3D: chỉ hiện khi SỬA sản phẩm đã có id (sản phẩm mới phải lưu trước) */}
+          {isEdit && (
+            <div className="form-section">
+              <ModelBuilderPanel
+                productId={productId}
+                modelUrl={form.modelUrl}
+                api={api}
+                onChanged={(url) => setForm((p) => ({ ...p, modelUrl: url }))}
+              />
+            </div>
+          )}
 
           </form>
         </>
